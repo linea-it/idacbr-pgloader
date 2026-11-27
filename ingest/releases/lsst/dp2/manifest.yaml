@@ -1,0 +1,286 @@
+# LSST DP2 — Object (layout=groups) and single-table catalogs (layout=single).
+# Spec schema_version: 1 (run.sh does not read this file yet).
+#
+# Object partitioning (loader mechanics unchanged):
+#   - Vertical: groups.map_file → column slices (today GROUP_COLUMN_MAP['DP2'])
+#   - Horizontal: tract in filenames → objects_NNN (max_tracts_per_table)
+
+schema_version: 1
+release: dp2
+survey: lsst
+pg_schema_default: lsst_dp2
+read_role_slug: dp2
+read_role_comment: "Restricted read for the LSST Data Preview 2 (DP2)"
+
+tables:
+  Object:
+    layout: groups
+    names: camel
+    # physical_table omitted: the loader creates objects_<group> plus tract partitions
+    view:
+      name: object
+      normalize_names: true
+    pk: [objectId, tract]
+    format: parquet
+    column_descriptions: schemas/Object.csv
+    groups:
+      # Content to extract from GROUP_COLUMN_MAP['DP2'] (later phase).
+      map_file: groups/Object.yaml
+      # Pattern in the Parquet name: tract_<n> (DP0/DP1_MOCK) | object_<n> (DP2)
+      tract_from_filename: object_
+      max_tracts_per_table: 10
+      derived_magnitudes: true
+    indexes:
+      q3c:
+        enabled: true
+        ra: coord_ra
+        dec: coord_dec
+        on_group: group00
+      mag_bands: [g, r, i]
+      btree: []
+    extras:
+      thin_views: [object_sky, object_photometry]
+      tract_footprints: true
+
+  # No official CSV (the DP2 schema is not published yet).
+  # Columns and types: DuckDB DESCRIBE of the Parquet
+  # (integer→int, bigint→long, double→double, varchar→varchar).
+  # Column text: catalog docs (Felis schema not published).
+  # Butler only. One Parquet holds the whole table
+  # (~21_235_500 rows). Names are already snake_case. No ra/dec.
+  # Join to VisitDetector: (visit, detector) ↔ (visitId, detector).
+  # Indexes: two composite btrees (the loader still builds one index per column).
+  #   (tract, patch, band) — inputs of one coadd, as in notebook 201.18
+  #   (visit, detector) — join, and which coadds this visit feeds
+  # No index on patch, detector, band, weight, or goodpix alone.
+  deep_coadd_input_summary:
+    layout: single
+    names: snake
+    physical_table: deep_coadd_input_summary
+    format: parquet
+    column_descriptions: schemas/deep_coadd_input_summary.csv
+    indexes:
+      q3c:
+        enabled: false
+      btree:
+        - columns: [tract, patch, band]
+        - columns: [visit, detector]
+      mag_bands: []
+
+  # TAP DiaObject — published schema (64 columns). Butler: 2_112 Parquets, one per tract.
+  # ~232_004_216 rows. Position in ra/dec (degrees). No tract/patch columns.
+  # Fluxes in nJy, so no magnitude index.
+  DiaObject:
+    layout: single
+    names: camel
+    physical_table: DiaObject
+    view:
+      name: diaobject
+      normalize_names: true
+    format: parquet
+    column_descriptions: schemas/DiaObject.csv
+    indexes:
+      q3c:
+        enabled: true
+        ra: ra
+        dec: dec
+      btree:
+        - columns: [diaObjectId]
+      mag_bands: []
+
+  # Published schema (90 columns). Butler: dia_source, 2_112 Parquets (one per tract).
+  # ~1_000_825_975 rows. Position in ra/dec (degrees). No tract/patch in the table.
+  # The notebook lists 92 columns; two extra Parquet columns are absent from the CSV.
+  # Fluxes in nJy (they can be negative), so no magnitude index.
+  # Join to DiaObject: diaObjectId. VisitDetector: (visit, detector) ↔ (visitId, detector).
+  DiaSource:
+    layout: single
+    names: camel
+    physical_table: DiaSource
+    view:
+      name: diasource
+      normalize_names: true
+    format: parquet
+    column_descriptions: schemas/DiaSource.csv
+    indexes:
+      q3c:
+        enabled: true
+        ra: ra
+        dec: dec
+      btree:
+        - columns: [diaSourceId]
+        - columns: [diaObjectId]
+        - columns: [visit]
+      mag_bands: []
+
+  # TAP ForcedSourceOnDiaObject (26 columns in the CSV). Butler: dia_object_forced_source.
+  # ~24_259_599_059 rows. Parquets nested by tract/patch.
+  # Published as one table. The light curve walks the diaObjectId btree.
+  # The Parquet has coord_ra/coord_dec; TAP does not publish those columns.
+  # The cone is on DiaObject; here the query is by diaObjectId or visit.
+  ForcedSourceOnDiaObject:
+    layout: single
+    names: camel
+    physical_table: ForcedSourceOnDiaObject
+    view:
+      name: forcedsourceondiaobject
+      normalize_names: true
+    format: parquet
+    column_descriptions: schemas/ForcedSourceOnDiaObject.csv
+    indexes:
+      q3c:
+        enabled: false
+        ra: coord_ra
+        dec: coord_dec
+      btree:
+        - columns: [diaObjectId]
+        - columns: [visit]
+      mag_bands: []
+
+  # Published schema (56 columns). Butler: visit_detector_table, 1 Parquet.
+  # ~5_150_198 rows. CCD center in ra/dec (degrees). No tract/patch.
+  # Join to Source / ForcedSource / DiaSource: (visitId, detector).
+  VisitDetector:
+    layout: single
+    names: camel
+    physical_table: VisitDetector
+    view:
+      name: visitdetector
+      normalize_names: true
+    format: parquet
+    column_descriptions: schemas/VisitDetector.csv
+    indexes:
+      q3c:
+        enabled: true
+        ra: ra
+        dec: dec
+      btree:
+        - columns: [visitId]
+        - columns: [detector]
+      mag_bands: []
+
+  # Butler: visit_summary — FITS ExposureCatalog (~28_698 files, one per visit).
+  # On disk: data_dir/{u,g,r,i,z,y}/*.fits (recursive discovery).
+  # Load HDU 1 only (per-detector table). ARCHIVE_* HDUs (PSF/WCS/PhotoCalib)
+  # are opaque and stay out. No Felis; DDL comes from the FITS template.
+  # Arrays (raCorners/decCorners/flags) → scalar *_0.. columns in the loader.
+  # names=snake: the loader renames FITS CamelCase (photoCalib→photo_calib) on load.
+  # View visitsummary (the physical table is already snake; normalize is optional).
+  visit_summary:
+    layout: single
+    names: snake
+    physical_table: visit_summary
+    view:
+      name: visitsummary
+      normalize_names: false
+    format: fits
+    format_options:
+      hdu: 1
+    column_descriptions: schemas/visit_summary.csv
+    indexes:
+      q3c:
+        enabled: true
+        ra: ra
+        dec: dec
+      btree:
+        - columns: [visit]
+        - columns: [detector]
+        - columns: [id]
+      mag_bands: []
+
+  # Published schema (154 columns). Butler: source, 28_589 Parquets (one per visit).
+  # ~17_566_180_086 rows. Position in ra/dec (degrees). No tract/patch.
+  # Butler has 156 columns; two extra Parquet columns are absent from the CSV.
+  # Fluxes in nJy, so no magnitude index.
+  # Join to VisitDetector: (visit, detector) ↔ (visitId, detector).
+  Source:
+    layout: single
+    names: camel
+    physical_table: Source
+    view:
+      name: source
+      normalize_names: true
+    format: parquet
+    column_descriptions: schemas/Source.csv
+    indexes:
+      q3c:
+        enabled: true
+        ra: ra
+        dec: dec
+      btree:
+        - columns: [sourceId]
+        - columns: [visit]
+      mag_bands: []
+
+  # Published schema (67 columns). Separate from Object.
+  # Butler: object_shear_all, 1_699 Parquets (one per tract).
+  # ~2_530_178_491 rows. Position in ra/dec (degrees). Has tract/patch.
+  # Fluxes in nJy, so no magnitude index.
+  ShearObject:
+    layout: single
+    names: camel
+    physical_table: ShearObject
+    view:
+      name: shearobject
+      normalize_names: true
+    format: parquet
+    column_descriptions: schemas/ShearObject.csv
+    indexes:
+      q3c:
+        enabled: true
+        ra: ra
+        dec: dec
+      btree:
+        - columns: [shearObjectId]
+        - columns: [tract]
+      mag_bands: []
+
+  # Published schema (28 columns). Butler: isolated_star_stellar_motions,
+  # 7_809 Parquets (one per tract). ~318_429_415 rows.
+  # Position in ra/dec at the reference epoch. No tract/patch in the table.
+  # No photometry, so no magnitude index.
+  # Join to Object: spatial (ra, dec) ↔ (coord_ra, coord_dec).
+  IsolatedStarStellarMotions:
+    layout: single
+    names: camel
+    physical_table: IsolatedStarStellarMotions
+    view:
+      name: isolatedstarstellarmotions
+      normalize_names: true
+    format: parquet
+    column_descriptions: schemas/IsolatedStarStellarMotions.csv
+    indexes:
+      q3c:
+        enabled: true
+        ra: ra
+        dec: dec
+      btree:
+        - columns: [isolated_star_id]
+        - columns: [referenceId]
+      mag_bands: []
+
+  # Published schema (26 columns). Butler: object_forced_source,
+  # 192_147 Parquets in tract/patch subdirs.
+  # ~44_727_948_693 rows. Has tract/patch. No ra/dec in the CSV.
+  # The Parquet has coord_ra/coord_dec (28 columns in the dataset).
+  # Fluxes in nJy (they can be negative), so no magnitude index.
+  # Access by objectId (light curve) or visit. Join to Object: objectId.
+  # Join to VisitDetector: (visit, detector) ↔ (visitId, detector).
+  ForcedSource:
+    layout: single
+    names: camel
+    physical_table: ForcedSource
+    view:
+      name: forcedsource
+      normalize_names: true
+    format: parquet
+    column_descriptions: schemas/ForcedSource.csv
+    indexes:
+      q3c:
+        enabled: false
+        ra: coord_ra
+        dec: coord_dec
+      btree:
+        - columns: [objectId]
+        - columns: [visit]
+      mag_bands: []

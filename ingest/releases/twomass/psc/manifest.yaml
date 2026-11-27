@@ -1,0 +1,39 @@
+# Example — 2MASS PSC (scripts in legacy/; target in the ingest toolkit).
+# Path: ingest/releases/twomass/psc/  |  Spec schema_version: 1 (run.sh does not read this file yet).
+#
+# Today: legacy/import_2mass.sh (CSV .gz → COPY) + legacy/index_2mass.sh.
+# names: snake — legacy: the physical table is already snake_case; no translation view.
+
+schema_version: 1
+release: psc
+survey: twomass
+pg_schema_default: twomass
+read_role_slug: psc
+read_role_comment: "Restricted read for 2MASS Point Source Catalog"
+
+tables:
+  twomass_psc:
+    layout: single
+    names: snake
+    physical_table: twomass_psc
+    format: csv
+    # Delimiter / compression — hints for a future CSV loader (not implemented).
+    format_options:
+      compression: gzip
+      delimiter: "|"
+      null: "\\N"
+    column_descriptions: schemas/twomass_psc.csv
+    indexes:
+      q3c:
+        enabled: true
+        ra: ra
+        dec: decl
+      btree:
+        - columns: [designation]
+        - columns: [j_m]
+        - columns: [h_m]
+        - columns: [k_m]
+        - columns: [bl_flg]
+        - columns: [glon]
+        - columns: [glat]
+      mag_bands: []

@@ -1,0 +1,8 @@
+"Column Name","Data Type","Unit","Description","UCD","Order","Principal"
+"tract","int","","ID number of the top level, tract, within the standard LSST skymap.","","10","1"
+"patch","int","","ID number of the second level, patch, within the standard LSST skymap.","","20","1"
+"visit","long","","Visit ID number.","meta.id;obs","30","1"
+"detector","int","","Detector ID number.","meta.id;instr","40","1"
+"weight","double","","Dimensionless weight of the visit-detector image in the deep coadd, built as a weighted mean of the contributing visit-detector images.","stat.weight","50",""
+"goodpix","int","","Number of pixels from the visit-detector image that overlap the coadd patch.","meta.number","60",""
+"band","varchar","","Name of the band used to take the visit-detector image.","instr.bandpass","70",""

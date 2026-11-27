@@ -1,0 +1,16 @@
+sep=;
+catalogo;nome_tap;dataset_butler;linhas;tamanho_estimado_gb;publicacao;particiona;formato_input;n_arquivos;notas
+Object;Object;object;786420720;4500;TAP e Butler;sim (groups);Parquet;2174;Grupos de colunas e baldes de até 10 tracts. Um Parquet por tract.
+ShearObject;ShearObject;object_shear_all;2530178491;1200;TAP e Butler;não;Parquet;1699;Tabela única. Um Parquet por tract.
+object_scarlet_models;;object_scarlet_models;;;só Butler;não se aplica;zip de JSON;195366;"Fora do Postgres. A página do DP2 diz Parquet. O arquivo entregue é um zip de JSON. Um dataset por tract e patch."
+IsolatedStarStellarMotions;IsolatedStarStellarMotions;isolated_star_stellar_motions;318429415;140;TAP e Butler;não;Parquet;7809;Tabela única. Um Parquet por tract.
+Source;Source;source;17566180086;16800;TAP e Butler;não;Parquet;28589;Tabela única. Sem coluna tract. Um Parquet por visita.
+ForcedSource;ForcedSource;object_forced_source;44727948693;8100;TAP e Butler;sim (tract);Parquet;192147;Uma filha por tract. O loader desta branch ainda não aplica esse layout. Parquets em subpastas tract/patch.
+DiaObject;DiaObject;dia_object;232004216;170;TAP e Butler;não;Parquet;2112;Tabela única. Um Parquet por tract.
+DiaSource;DiaSource;dia_source;1000825975;680;TAP e Butler;não;Parquet;28589;Tabela única. Um Parquet por tract.
+ForcedSourceOnDiaObject;ForcedSourceOnDiaObject;dia_object_forced_source;24259599059;4400;TAP e Butler;não;Parquet;183169;Tabela única. Parquets por tract e patch.
+SSObject;SSObject;ss_object;299343;0,2;TAP e Butler;não;Parquet;1;Um Parquet só. CSV de DP2 no repo. Perfil de DP2 ainda não registrado.
+SSSource;SSSource;ss_source;8136150;3;TAP e Butler;não;Parquet;1;Um Parquet só. CSV de DP2 no repo. Perfil de DP2 ainda não registrado.
+VisitDetector;VisitDetector;visit_detector_table;5150198;4;TAP e Butler;não;Parquet;1;Tabela única. Um Parquet só.
+visit_summary;;visit_summary;;;só Butler;não;FITS;28698;Tabela única (layout single, format=fits, HDU1). Subdirs por filtro u/g/r/i/z/y. Um ExposureCatalog por visita. Sem Felis; DDL do template.
+deep_coadd_input_summary;;deep_coadd_input_summary;21235500;2;só Butler;não;Parquet;1;Tabela única. Um Parquet só. Sem esquema Felis publicado.

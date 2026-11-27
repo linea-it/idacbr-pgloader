@@ -1,0 +1,30 @@
+temp*
+temp_data/
+__pycache__
+*.pyc
+debug.log
+
+# Perfis locais (servidor de ingestão / dev) — não versionar
+conf/local.ini
+conf/*.local.ini
+ingest/*.local.ini
+ingest/run.local.env
+.env
+.env.*
+!.env.example
+
+# Artefatos de execução (logs, timings, CSVs de sessão)
+reports/
+
+# Catálogos reais / cargas — não versionar
+*.parquet
+*.parq
+*.fits
+*.fit
+# Exceção: amostra pequena fake para dev (--create-temp-data)
+!sample/*NOT_REAL_DATA*.parquet
+# Amostras FITS reais (ex. visit_summary) em sample/ — nunca versionar
+sample/*.fits
+sample/*.fit
+sample/**/*.fits
+sample/**/*.fit

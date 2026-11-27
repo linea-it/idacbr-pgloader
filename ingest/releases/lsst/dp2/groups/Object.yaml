@@ -1,0 +1,19 @@
+# Placeholder — DP2 Object column map (layout=groups).
+#
+# Unused so far. Content to extract from
+# ingest/load_parquet_file_to_pg_one_table.py → GROUP_COLUMN_MAP['DP2'].
+#
+# Expected shape:
+#   group00:
+#     - objectId
+#     - tract
+#     - coord_ra
+#     - ...
+#   group01:
+#     - objectId
+#     - tract
+#     - ...
+#
+# Historical group names in the loader: grupo00 / group00 — align them on migration.
+
+groups: {}

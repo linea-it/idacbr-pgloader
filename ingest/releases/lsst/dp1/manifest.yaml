@@ -1,0 +1,86 @@
+# LSST DP1 — layout=single
+# Spec schema_version: 1 (run.sh does not read this file yet).
+#
+# layout=single has no PK. Indexes: q3c when ra/dec are sky position; btree on the IDs.
+# names: camel (Rubin) → physical table stays CamelCase + snake_case view.
+# names: snake (legacy) → the table is already snake_case, with no translation view.
+
+schema_version: 1
+release: dp1
+survey: lsst
+pg_schema_default: lsst_dp1
+read_role_slug: dp1
+read_role_comment: "Restricted read for the LSST Data Preview 1 (DP1)"
+
+tables:
+  Object:
+    layout: single
+    names: camel
+    physical_table: Object
+    view:
+      name: object
+      normalize_names: true
+    format: parquet
+    column_descriptions: schemas/Object.csv
+    indexes:
+      q3c:
+        enabled: true
+        ra: coord_ra
+        dec: coord_dec
+      btree:
+        - columns: [objectId]
+      mag_bands: []
+
+  DiaObject:
+    layout: single
+    names: camel
+    physical_table: DiaObject
+    view:
+      name: diaobject
+      normalize_names: true
+    format: parquet
+    column_descriptions: schemas/DiaObject.csv
+    indexes:
+      # Confirm physical ra/dec names in the DP1 Parquet before enabling q3c.
+      q3c:
+        enabled: false
+        ra: ra
+        dec: dec
+      btree:
+        - columns: [diaObjectId]
+      mag_bands: []
+
+  SSObject:
+    layout: single
+    names: camel
+    physical_table: SSObject
+    view:
+      name: ssobject
+      normalize_names: true
+    format: parquet
+    column_descriptions: schemas/SSObject.csv
+    indexes:
+      q3c:
+        enabled: false
+      btree:
+        - columns: [ssObjectId]
+      mag_bands: []
+    # DP1: 3 columns (ssObjectId, numObs, discoverySubmissionDate); no coordinates.
+
+  SSSource:
+    layout: single
+    names: camel
+    physical_table: SSSource
+    view:
+      name: sssource
+      normalize_names: true
+    format: parquet
+    column_descriptions: schemas/SSSource.csv
+    indexes:
+      q3c:
+        enabled: false
+      btree:
+        - columns: [diaSourceId]
+        - columns: [ssObjectId]
+      mag_bands: []
+    # residualRa/residualDec are residuals against the ephemeris, so no q3c.

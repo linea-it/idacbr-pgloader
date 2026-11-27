@@ -1,0 +1,4 @@
+"Column Name","Data Type","Unit","Description","UCD","Order","Principal"
+"discoverySubmissionDate","double","d","The date the LSST first linked and submitted the discovery observations to the MPC. May be NULL if not an LSST discovery. The date format will follow general LSST conventions (MJD TAI, at the moment).","","",""
+"numObs","int","","Number of LSST observations of this object","","",""
+"ssObjectId","long","","Unique identifier.","meta.id;src","",""

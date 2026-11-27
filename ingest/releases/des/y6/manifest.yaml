@@ -1,0 +1,40 @@
+# DES Y6 Gold (+ IR), layout=single (profiles in conf/examples/profiles.ini).
+# Path: ingest/releases/des/y6/  |  Spec schema_version: 1 (run.sh does not read this file yet).
+# names: snake — legacy: columns are already snake_case; the physical table is the query surface (no translation view).
+
+schema_version: 1
+release: y6
+survey: des
+pg_schema_default: des_y6_gold
+read_role_slug: y6
+read_role_comment: "Restricted read for DES Y6 Gold"
+
+tables:
+  des_y6_gold:
+    layout: single
+    names: snake
+    physical_table: des_y6_gold
+    format: parquet
+    column_descriptions: schemas/des_y6_gold.csv
+    indexes:
+      q3c:
+        enabled: false
+      btree: []
+      mag_bands: []
+
+  # Secondary catalog: Gold + WISE + DNF photo-z (IR-enhanced).
+  # One Parquet; CSV schema from columns_description.csv (Felis).
+  # This CSV has no ra/dec, so no Q3C; the usual join to des_y6_gold is by ID.
+  des_y6_gold_ir:
+    layout: single
+    names: snake
+    physical_table: des_y6_gold_ir
+    format: parquet
+    column_descriptions: schemas/des_y6_gold_ir.csv
+    indexes:
+      q3c:
+        enabled: false
+      btree:
+        - columns: [dnf_z]
+        - columns: [dnf_z_ir]
+      mag_bands: []
